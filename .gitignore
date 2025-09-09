@@ -83,3 +83,6 @@ logs/
 # Temporary files
 *.tmp
 *.temp
+
+# Large binaries and executables
+toolbox
