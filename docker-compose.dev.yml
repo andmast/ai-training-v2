@@ -1,0 +1,59 @@
+# Docker Compose override for development
+# Usage: docker-compose -f docker-compose.yml -f docker-compose.dev.yml up
+version: '3.8'
+
+services:
+  backend:
+    build:
+      target: build
+    volumes:
+      - ./backend:/app
+      - ./config:/app/config
+    command: uvicorn main:app --host 0.0.0.0 --port 8000 --reload
+    environment:
+      - ENVIRONMENT=development
+      - DEBUG=true
+    ports:
+      - "8000:8000"
+
+  frontend:
+    build:
+      target: build
+    volumes:
+      - ./frontend:/app
+      - /app/node_modules
+    command: npm start
+    environment:
+      - REACT_APP_ENVIRONMENT=development
+    ports:
+      - "3000:3000"
+
+  # Development tools
+  pgadmin:
+    image: dpage/pgadmin4:latest
+    container_name: rewardops-pgadmin
+    environment:
+      PGADMIN_DEFAULT_EMAIL: admin@rewardops.com
+      PGADMIN_DEFAULT_PASSWORD: admin
+    ports:
+      - "8080:80"
+    depends_on:
+      - database
+    networks:
+      - rewardops-network
+    profiles:
+      - dev-tools
+
+  redis-commander:
+    image: rediscommander/redis-commander:latest
+    container_name: rewardops-redis-commander
+    environment:
+      - REDIS_HOSTS=local:redis:6379
+    ports:
+      - "8081:8081"
+    depends_on:
+      - redis
+    networks:
+      - rewardops-network
+    profiles:
+      - dev-tools

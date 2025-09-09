@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>API Test</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 20px;
+            background: #f5f5f5;
+        }
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        }
+        .test-button {
+            background: #2196f3;
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 16px;
+            margin: 10px 5px;
+        }
+        .test-button:hover {
+            background: #1976d2;
+        }
+        .response-section {
+            margin-top: 20px;
+            padding: 15px;
+            border: 1px solid #ddd;
+            border-radius: 6px;
+            background: #f9f9f9;
+        }
+        .insights {
+            background: #e3f2fd;
+            padding: 15px;
+            border-radius: 6px;
+            margin: 15px 0;
+            border-left: 4px solid #2196f3;
+        }
+        .chart-container {
+            width: 100%;
+            height: 400px;
+            margin: 20px 0;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 20px 0;
+        }
+        th, td {
+            border: 1px solid #ddd;
+            padding: 8px;
+            text-align: left;
+        }
+        th {
+            background-color: #f2f2f2;
+        }
+        pre {
+            background: #2d3748;
+            color: #e2e8f0;
+            padding: 15px;
+            border-radius: 6px;
+            overflow-x: auto;
+            font-size: 14px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Analytics API Test</h1>
+        <p>Test the new analytics response format from your backend.</p>
+        
+        <button class="test-button" onclick="testAPI()">Test Top Merchants Query</button>
+        <button class="test-button" onclick="testCustomQuery()">Test Custom Query</button>
+        
+        <div id="response" class="response-section" style="display: none;">
+            <h2>API Response</h2>
+            <div id="insights"></div>
+            <div id="summary"></div>
+            <div class="chart-container">
+                <canvas id="chart"></canvas>
+            </div>
+            <div id="table"></div>
+            <div id="sql"></div>
+        </div>
+    </div>
+
+    <script>
+        let chart = null;
+
+        async function testAPI() {
+            try {
+                const response = await fetch('http://localhost:8000/analytics/query', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({
+                        query: "Show me the top 5 merchants by redemption value",
+                        session_id: "test_session_" + Date.now()
+                    })
+                });
+
+                if (!response.ok) {
+                    throw new Error(`HTTP error! status: ${response.status}`);
+                }
+
+                const result = await response.json();
+                console.log('API Response:', result);
+                displayResponse(result);
+            } catch (error) {
+                console.error('Error:', error);
+                alert('Error: ' + error.message);
+            }
+        }
+
+        async function testCustomQuery() {
+            const query = prompt("Enter your query:", "Show me redemption trends by month");
+            if (!query) return;
+
+            try {
+                const response = await fetch('http://localhost:8000/analytics/query', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({
+                        query: query,
+                        session_id: "test_session_" + Date.now()
+                    })
+                });
+
+                if (!response.ok) {
+                    throw new Error(`HTTP error! status: ${response.status}`);
+                }
+
+                const result = await response.json();
+                console.log('API Response:', result);
+                displayResponse(result);
+            } catch (error) {
+                console.error('Error:', error);
+                alert('Error: ' + error.message);
+            }
+        }
+
+        function displayResponse(result) {
+            const responseDiv = document.getElementById('response');
+            responseDiv.style.display = 'block';
+
+            const data = result.result?.data || result.data;
+            const visualization = data?.visualization;
+
+            // Display insights
+            const insightsDiv = document.getElementById('insights');
+            if (visualization?.insights && visualization.insights.length > 0) {
+                insightsDiv.innerHTML = `
+                    <div class="insights">
+                        <h3>🧠 AI Insights</h3>
+                        <ul>
+                            ${visualization.insights.map(insight => `<li>${insight}</li>`).join('')}
+                        </ul>
+                    </div>
+                `;
+            } else {
+                insightsDiv.innerHTML = '';
+            }
+
+            // Display summary
+            const summaryDiv = document.getElementById('summary');
+            if (visualization?.summary) {
+                summaryDiv.innerHTML = `
+                    <div class="insights">
+                        <h3>📊 Summary</h3>
+                        <p>${visualization.summary}</p>
+                    </div>
+                `;
+            } else {
+                summaryDiv.innerHTML = '';
+            }
+
+            // Display chart
+            displayChart(visualization?.chart);
+
+            // Display table
+            displayTable(visualization?.table?.data || data?.result?.data);
+
+            // Display SQL
+            displaySQL(visualization?.table?.sql, visualization?.table);
+        }
+
+        function displayChart(chartData) {
+            const ctx = document.getElementById('chart').getContext('2d');
+
+            // Destroy existing chart
+            if (chart) {
+                chart.destroy();
+            }
+
+            if (!chartData) return;
+
+            chart = new Chart(ctx, {
+                type: chartData.type || 'bar',
+                data: {
+                    labels: chartData.labels || [],
+                    datasets: [{
+                        label: chartData.title || 'Analytics Data',
+                        data: chartData.data || [],
+                        backgroundColor: [
+                            'rgba(54, 162, 235, 0.6)',
+                            'rgba(255, 99, 132, 0.6)',
+                            'rgba(255, 206, 86, 0.6)',
+                            'rgba(75, 192, 192, 0.6)',
+                            'rgba(153, 102, 255, 0.6)'
+                        ],
+                        borderColor: [
+                            'rgba(54, 162, 235, 1)',
+                            'rgba(255, 99, 132, 1)',
+                            'rgba(255, 206, 86, 1)',
+                            'rgba(75, 192, 192, 1)',
+                            'rgba(153, 102, 255, 1)'
+                        ],
+                        borderWidth: 2
+                    }]
+                },
+                options: chartData.options || {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        title: {
+                            display: true,
+                            text: chartData.title || 'Analytics Chart'
+                        }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            ticks: chartData.currency ? {
+                                callback: function(value) {
+                                    return '$' + value.toLocaleString();
+                                }
+                            } : undefined
+                        }
+                    }
+                }
+            });
+        }
+
+        function displayTable(tableData) {
+            const tableDiv = document.getElementById('table');
+            
+            if (!tableData || !Array.isArray(tableData) || tableData.length === 0) {
+                tableDiv.innerHTML = '';
+                return;
+            }
+
+            const columns = Object.keys(tableData[0]);
+            
+            tableDiv.innerHTML = `
+                <h3>Raw Data</h3>
+                <table>
+                    <thead>
+                        <tr>
+                            ${columns.map(col => `<th>${col.charAt(0).toUpperCase() + col.slice(1).replace(/_/g, ' ')}</th>`).join('')}
+                        </tr>
+                    </thead>
+                    <tbody>
+                        ${tableData.map(row => `
+                            <tr>
+                                ${columns.map(col => `
+                                    <td>${typeof row[col] === 'number' ? 
+                                        (col.includes('redemption') || col.includes('amount') ? 
+                                            '$' + row[col].toLocaleString() : 
+                                            row[col].toLocaleString()
+                                        ) : row[col]
+                                    }</td>
+                                `).join('')}
+                            </tr>
+                        `).join('')}
+                    </tbody>
+                </table>
+            `;
+        }
+
+        function displaySQL(sql, tableInfo) {
+            const sqlDiv = document.getElementById('sql');
+            
+            if (!sql) {
+                sqlDiv.innerHTML = '';
+                return;
+            }
+
+            sqlDiv.innerHTML = `
+                <h3>💾 Generated SQL Query</h3>
+                <pre><code>${sql}</code></pre>
+                ${tableInfo ? `
+                    <p><strong>Records:</strong> ${tableInfo.count || 'N/A'} | 
+                    <strong>Execution Time:</strong> ${tableInfo.executionTime ? (tableInfo.executionTime * 1000).toFixed(2) + 'ms' : 'N/A'}</p>
+                ` : ''}
+            `;
+        }
+    </script>
+</body>
+</html>

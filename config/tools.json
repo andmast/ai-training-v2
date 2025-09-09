@@ -1,0 +1,64 @@
+{
+  "sources": {
+    "pangea_development": {
+      "kind": "postgres",
+      "host": "localhost",
+      "port": 5432,
+      "database": "pangea_development",
+      "user": "ro-pangea-ai",
+      "password": "password"
+    }
+  },
+  "tools": {
+    "get_schema": {
+      "kind": "postgres-sql",
+      "source": "pangea_development",
+      "description": "Get comprehensive database schema information including tables, columns, data types, and relationships",
+      "statement": "SELECT t.table_name, c.column_name, c.data_type, c.is_nullable, c.column_default, c.character_maximum_length, tc.constraint_type FROM information_schema.tables t LEFT JOIN information_schema.columns c ON t.table_name = c.table_name LEFT JOIN information_schema.key_column_usage kcu ON c.table_name = kcu.table_name AND c.column_name = kcu.column_name LEFT JOIN information_schema.table_constraints tc ON kcu.constraint_name = tc.constraint_name WHERE t.table_schema = 'public' AND c.table_schema = 'public' ORDER BY t.table_name, c.ordinal_position;"
+    },
+    "get_table_list": {
+      "kind": "postgres-sql",
+      "source": "pangea_development", 
+      "description": "Get a list of all tables in the database with metadata",
+      "statement": "SELECT schemaname, tablename, hasindexes, hasrules, hastriggers FROM pg_tables WHERE schemaname = 'public' ORDER BY tablename;"
+    },
+    "query_data": {
+      "kind": "postgres-sql",
+      "source": "pangea_development",
+      "description": "Execute dynamic SQL queries for analytics and data exploration",
+      "statement": "{{ .query }}"
+    },
+    "get_table_info": {
+      "kind": "postgres-sql",
+      "source": "pangea_development",
+      "description": "Get detailed information about a specific table including columns, constraints, and indexes",
+      "statement": "SELECT c.column_name, c.data_type, c.is_nullable, c.column_default, c.character_maximum_length, c.numeric_precision, c.numeric_scale, tc.constraint_type, tc.constraint_name FROM information_schema.columns c LEFT JOIN information_schema.key_column_usage kcu ON c.table_name = kcu.table_name AND c.column_name = kcu.column_name LEFT JOIN information_schema.table_constraints tc ON kcu.constraint_name = tc.constraint_name WHERE c.table_name = '{{ .table_name }}' AND c.table_schema = 'public' ORDER BY c.ordinal_position;"
+    },
+    "get_sample_data": {
+      "kind": "postgres-sql",
+      "source": "pangea_development",
+      "description": "Get sample data from a specific table to understand data structure and content",
+      "statement": "SELECT * FROM {{ .table_name }} LIMIT {{ .limit | default 10 }};"
+    },
+    "get_business_metrics": {
+      "kind": "postgres-sql",
+      "source": "pangea_development",
+      "description": "Get key business metrics including order counts, revenue, and customer statistics",
+      "statement": "SELECT 'Total Orders' as metric, COUNT(*)::text as value FROM orders UNION ALL SELECT 'Total Revenue' as metric, COALESCE(SUM(total_amount), 0)::text as value FROM order_amounts UNION ALL SELECT 'Active Customers' as metric, COUNT(DISTINCT member_id)::text as value FROM orders WHERE created_at >= NOW() - INTERVAL '30 days' UNION ALL SELECT 'Avg Order Value' as metric, COALESCE(AVG(total_amount), 0)::text as value FROM order_amounts;"
+    }
+  },
+  "toolsets": {
+    "schema_exploration": {
+      "description": "Tools for exploring database structure and understanding data models",
+      "tools": ["get_schema", "get_table_list", "get_table_info", "get_sample_data"]
+    },
+    "data_analysis": {
+      "description": "Tools for executing analytical queries and generating insights", 
+      "tools": ["query_data", "get_business_metrics"]
+    },
+    "complete_analytics": {
+      "description": "Complete set of tools for comprehensive data analysis and exploration",
+      "tools": ["get_schema", "get_table_list", "get_table_info", "get_sample_data", "query_data", "get_business_metrics"]
+    }
+  }
+}
